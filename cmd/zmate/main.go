@@ -249,6 +249,12 @@ func parseListenAddress(address string) (string, int, error) {
 	return host, port, nil
 }
 
+// dialAddress joins a host and port into an address suitable for net.Dial.
+// IPv6 literals, including zone-qualified ones, are wrapped in brackets.
+func dialAddress(host string, port int) string {
+	return net.JoinHostPort(host, strconv.Itoa(port))
+}
+
 func runServer(chGuard chan struct{}, localPort, advertisedPort int, listenAddr string, hostKey sshcrypto.Signer, hostKeyPath, hostKeyAlias, entrypoint string) error {
 	// Define the SSH server
 	server := &ssh.Server{
@@ -506,7 +512,7 @@ func runZellij(server, sessionName string, port int) error {
 	}
 
 	// Connect
-	addr := fmt.Sprintf("%s:%d", server, port)
+	addr := dialAddress(server, port)
 	client, err := sshcrypto.Dial("tcp", addr, config)
 	if err != nil {
 		return fmt.Errorf("failed to dial: %w", err)
