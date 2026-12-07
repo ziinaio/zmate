@@ -1,8 +1,10 @@
 package zmate
 
 import (
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	sshcrypto "golang.org/x/crypto/ssh"
@@ -36,6 +38,39 @@ func TestParseListenAddress(t *testing.T) {
 			}
 			if host != test.host || port != test.port {
 				t.Fatalf("parseListenAddress() = %q, %d; want %q, %d", host, port, test.host, test.port)
+			}
+		})
+	}
+}
+
+func TestDialAddressRoundTripsListenHost(t *testing.T) {
+	tests := []struct {
+		name, listen, want string
+	}{
+		{name: "IPv4", listen: "192.168.1.2:2222", want: "192.168.1.2:2222"},
+		{name: "IPv6", listen: "[::1]:2222", want: "[::1]:2222"},
+		{name: "zone-qualified IPv6", listen: "[fe80::1%eth0]:2222", want: "[fe80::1%eth0]:2222"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			host, port, err := parseListenAddress(test.listen)
+			if err != nil {
+				t.Fatalf("parseListenAddress() error = %v", err)
+			}
+
+			address := dialAddress(host, port)
+			if address != test.want {
+				t.Fatalf("dialAddress(%q, %d) = %q; want %q", host, port, address, test.want)
+			}
+
+			// The address must split back into the host and port it was built from.
+			gotHost, gotPort, err := net.SplitHostPort(address)
+			if err != nil {
+				t.Fatalf("dialAddress(%q, %d) = %q is not a valid address: %v", host, port, address, err)
+			}
+			if gotHost != host || gotPort != strconv.Itoa(port) {
+				t.Fatalf("net.SplitHostPort(%q) = %q, %q; want %q, %d", address, gotHost, gotPort, host, port)
 			}
 		})
 	}
